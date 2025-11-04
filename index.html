@@ -140,32 +140,49 @@
       user-select: none;
       z-index: 800;
       transition: transform 0.3s ease;
-      /* Анимация движения гномиков внизу экрана с паузами */
-      animation: gnomeMove 15s ease-in-out infinite;
-      bottom: 50px; /* Фиксируем гномиков внизу */
+      animation: gnomeMoveWithPause 20s ease-in-out infinite;
     }
     
-    /* Анимация для гномиков - движение с длинными паузами */
-    @keyframes gnomeMove {
-      0%, 20% {
-        transform: translateX(var(--start-x)) translateY(0) scale(1);
-        animation-timing-function: ease-in-out;
+    @keyframes gnomeMoveWithPause {
+      /* Выезд */
+      0% {
+        transform: translateX(var(--start-x)) translateY(var(--base-y));
+        opacity: 1;
       }
-      25%, 45% {
-        transform: translateX(var(--pos-1)) translateY(-10px) scale(1.05);
-        animation-timing-function: ease-in;
-      }
-      50%, 70% {
-        transform: translateX(var(--pos-2)) translateY(0) scale(1);
+      /* Движение к первой остановке */
+      10% {
+        transform: translateX(var(--pos-1)) translateY(var(--y-1)) scale(1.05);
         animation-timing-function: ease-out;
       }
-      75%, 95% {
-        transform: translateX(var(--pos-3)) translateY(-8px) scale(1.03);
-        animation-timing-function: ease-in;
-      }
-      100% {
-        transform: translateX(var(--start-x)) translateY(0) scale(1);
+      /* Пауза на первой остановке */
+      15%, 20% {
+        transform: translateX(var(--pos-1)) translateY(var(--y-1)) scale(1.05);
         animation-timing-function: ease-in-out;
+      }
+      /* Движение ко второй остановке */
+      35% {
+        transform: translateX(var(--pos-2)) translateY(var(--y-2)) scale(1);
+        animation-timing-function: ease-out;
+      }
+      /* Пауза на второй остановке */
+      40%, 50% {
+        transform: translateX(var(--pos-2)) translateY(var(--y-2)) scale(1);
+        animation-timing-function: ease-in-out;
+      }
+      /* Движение к третьей остановке */
+      65% {
+        transform: translateX(var(--pos-3)) translateY(var(--y-3)) scale(1.03);
+        animation-timing-function: ease-out;
+      }
+      /* Пауза на третьей остановке */
+      70%, 80% {
+        transform: translateX(var(--pos-3)) translateY(var(--y-3)) scale(1.03);
+        animation-timing-function: ease-in-out;
+      }
+      /* Выезд */
+      100% {
+        transform: translateX(var(--end-x)) translateY(var(--base-y));
+        opacity: 1;
       }
     }
 
@@ -354,7 +371,6 @@
         width: 160px;
         height: 160px;
         font-size: 48px;
-        bottom: 30px;
       }
       .life {
         width: 40px;
@@ -500,10 +516,12 @@
     { word: 'г.зон', correct: ['а'] },
     { word: 'г.лактика', correct: ['а'] },
     { word: 'г.лактический', correct: ['а'] },
-    { word: 'г.л.рея', correct: ['а', 'е'] },
+    { word: 'г.лерея', correct: ['а'] },
+    { word: 'гал.рея', correct: ['е'] },
     { word: 'г.рмония', correct: ['а'] },
     { word: 'г.рмоничный', correct: ['а'] },
-    { word: 'г.рн.зон', correct: ['а', 'и'] },
+    { word: 'гарн.зон', correct: ['и'] },
+    { word: 'г.рнизон', correct: ['а'] },
     { word: 'г.олог', correct: ['е'] },
     { word: 'г.ологический', correct: ['е'] },
     { word: 'г.ология', correct: ['е'] },
@@ -514,8 +532,10 @@
     { word: 'г.потетический', correct: ['и'] },
     { word: 'г.рмон', correct: ['о'] },
     { word: 'г.рячий', correct: ['о'] },
-    { word: 'г.р.зонт', correct: ['о', 'и'] },
-    { word: 'г.р.зонтальный', correct: ['о', 'и'] },
+    { word: 'г.ризонт', correct: ['о'] },
+    { word: 'гор.зонт', correct: ['и'] },
+    { word: 'г.ризонтальный', correct: ['о'] },
+    { word: 'гор.зонтальный', correct: ['и'] },
     { word: 'гр.мматика', correct: ['а'] },
     { word: 'грамм.тический', correct: ['а'] },
     { word: 'грам.та', correct: ['о'] },
@@ -523,7 +543,8 @@
     { word: 'гр.мадный', correct: ['о'] },
     { word: 'гр.моздкий', correct: ['о'] },
     { word: 'гр.моздить', correct: ['о'] }
-];
+  ];
+
   let currentWordIndex = 0;
   let currentInserts = [];
   let lives = 3;
@@ -534,18 +555,18 @@
   let lastActionTime = Date.now();
   let completedWords = new Set();
   let failedWords = new Set();
-  let slowWords = new Set(); // Слова, на которые ушло много времени
+  let slowWords = new Set();
   let currentLevelWords = [];
   let flySpawnInterval = null;
   let wordStartTime = Date.now();
 
-  const MAX_CONCURRENT_FLIES = 5;
-  const SLOW_WORD_THRESHOLD = 10000; // 10 секунд - много времени на слово
+  const MAX_CONCURRENT_FLIES = 4;
+  const SLOW_WORD_THRESHOLD = 10000;
   const BASE_FLY_SPEED = 1.5;
   const LEVEL_SPEED_MULTIPLIER = 1.3;
-  const CORRECT_FLY_RATIO = 0.6;
   const LETTER_OFFSET = 60;
-  const FLY_SPAWN_INTERVAL = 3000; // Увеличил интервал появления
+  const FLY_SPAWN_INTERVAL = 4000;
+  const MIN_DISTANCE_BETWEEN_STOPS = 200;
 
   function isMobile() {
     return /Mobi|Android/i.test(navigator.userAgent);
@@ -604,7 +625,6 @@
       soundLevelUp.play().catch(e => console.log('Audio error:', e));
     } catch(e) {}
 
-    // Показываем слова для повторения перед переходом на новый уровень
     showRepeatWordsMessage();
 
     const colors = ['#FF6B00', '#4CAF50', '#2196F3', '#9C27B0', '#FFEB3B'];
@@ -729,14 +749,12 @@
   function getRepeatWords() {
     const repeatWords = [];
     
-    // Добавляем слова с ошибками
     failedWords.forEach(index => {
       const wordObj = words[index];
       const completedWord = getCompletedWord(wordObj, wordObj.correct);
       repeatWords.push(completedWord);
     });
     
-    // Добавляем слова, на которые ушло много времени
     slowWords.forEach(index => {
       const wordObj = words[index];
       const completedWord = getCompletedWord(wordObj, wordObj.correct);
@@ -792,7 +810,6 @@
       setTimeout(() => lastLetter.classList.remove('highlight-anim'), 600);
     }
     
-    // Сбрасываем таймер для отслеживания медленных слов
     wordStartTime = Date.now();
   }
 
@@ -813,6 +830,168 @@
     return document.querySelectorAll('.fly').length;
   }
 
+  function getFlyStopPositions(flyElement) {
+    return [
+      parseFloat(flyElement.dataset.stop1),
+      parseFloat(flyElement.dataset.stop2),
+      parseFloat(flyElement.dataset.stop3)
+    ];
+  }
+
+  function createFly(letter, isCorrect) {
+    const fly = document.createElement('div');
+    fly.className = 'fly';
+    
+    const gameAreaWidth = gameArea.clientWidth;
+    const gameAreaHeight = gameArea.clientHeight;
+    const flyWidth = 240;
+    const flyHeight = 240;
+    
+    // Определяем сторону появления (слева или справа)
+    const comesFromLeft = Math.random() > 0.5;
+    
+    let startX, endX;
+    if (comesFromLeft) {
+        startX = -flyWidth;
+        endX = gameAreaWidth + flyWidth;
+    } else {
+        startX = gameAreaWidth + flyWidth;
+        endX = -flyWidth;
+    }
+    
+    // Все гномы в один ряд - на высоте 60% экрана
+    const baseY = gameAreaHeight * 0.6;
+    
+    // Позиции для остановок с проверкой расстояния
+    let pos1, pos2, pos3;
+    let attempts = 0;
+    let foundGoodPositions = false;
+    
+    while (attempts < 20 && !foundGoodPositions) {
+        if (comesFromLeft) {
+            pos1 = Math.max(100, Math.min(gameAreaWidth * (0.2 + Math.random() * 0.1), gameAreaWidth - flyWidth - 100));
+            pos2 = Math.max(100, Math.min(gameAreaWidth * (0.4 + Math.random() * 0.2), gameAreaWidth - flyWidth - 100));
+            pos3 = Math.max(100, Math.min(gameAreaWidth * (0.7 + Math.random() * 0.1), gameAreaWidth - flyWidth - 100));
+        } else {
+            pos1 = Math.max(100, Math.min(gameAreaWidth * (0.7 + Math.random() * 0.1), gameAreaWidth - flyWidth - 100));
+            pos2 = Math.max(100, Math.min(gameAreaWidth * (0.4 + Math.random() * 0.2), gameAreaWidth - flyWidth - 100));
+            pos3 = Math.max(100, Math.min(gameAreaWidth * (0.2 + Math.random() * 0.1), gameAreaWidth - flyWidth - 100));
+        }
+        
+        // Проверяем, не слишком ли близко к другим остановившимся гномам
+        let tooClose = false;
+        for (const existingFly of flies) {
+            const flyPositions = getFlyStopPositions(existingFly.element);
+            
+            // Проверяем расстояние до каждой остановки существующего гнома
+            for (const existingPos of flyPositions) {
+                for (const newPos of [pos1, pos2, pos3]) {
+                    const distance = Math.abs(existingPos - newPos);
+                    if (distance < MIN_DISTANCE_BETWEEN_STOPS) {
+                        tooClose = true;
+                        break;
+                    }
+                }
+                if (tooClose) break;
+            }
+            if (tooClose) break;
+        }
+        
+        if (!tooClose) {
+            foundGoodPositions = true;
+        }
+        attempts++;
+    }
+    
+    // Если не нашли хорошие позиции, используем случайные
+    if (!foundGoodPositions) {
+        if (comesFromLeft) {
+            pos1 = gameAreaWidth * 0.2;
+            pos2 = gameAreaWidth * 0.5;
+            pos3 = gameAreaWidth * 0.8;
+        } else {
+            pos1 = gameAreaWidth * 0.8;
+            pos2 = gameAreaWidth * 0.5;
+            pos3 = gameAreaWidth * 0.2;
+        }
+    }
+    
+    // Небольшие вертикальные смещения для остановок
+    const y1 = baseY - 15;
+    const y2 = baseY;
+    const y3 = baseY - 10;
+    
+    fly.style.setProperty('--start-x', `${startX}px`);
+    fly.style.setProperty('--end-x', `${endX}px`);
+    fly.style.setProperty('--pos-1', `${pos1}px`);
+    fly.style.setProperty('--pos-2', `${pos2}px`);
+    fly.style.setProperty('--pos-3', `${pos3}px`);
+    fly.style.setProperty('--y-1', `${y1}px`);
+    fly.style.setProperty('--y-2', `${y2}px`);
+    fly.style.setProperty('--y-3', `${y3}px`);
+    fly.style.setProperty('--base-y', `${baseY}px`);
+    
+    const duration = 20 + Math.random() * 5;
+    fly.style.animationDuration = `${duration}s`;
+    
+    fly.dataset.correct = isCorrect ? '1' : '0';
+    fly.dataset.letter = letter;
+    fly.dataset.stop1 = pos1;
+    fly.dataset.stop2 = pos2;
+    fly.dataset.stop3 = pos3;
+    
+    const letterElement = document.createElement('div');
+    letterElement.textContent = letter;
+    letterElement.style.cssText = `
+        position: relative;
+        top: ${LETTER_OFFSET}px;
+        font-weight: bold;
+        font-size: 72px;
+        color: black;
+        text-shadow: -3px -3px 0 white, 3px -3px 0 white, -3px 3px 0 white, 3px 3px 0 white;
+    `;
+    
+    fly.appendChild(letterElement);
+    
+    fly.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if(paused) return;
+        
+        lastActionTime = Date.now();
+        
+        const timeSpent = Date.now() - wordStartTime;
+        if (timeSpent > SLOW_WORD_THRESHOLD) {
+            const wordObj = getCurrentWord();
+            const originalIndex = words.findIndex(w => w.word === wordObj.word);
+            slowWords.add(originalIndex);
+        }
+        
+        if(fly.dataset.correct === '1') {
+            onCorrectLetter(letter);
+            try { soundCorrect.play(); } catch(e) {}
+        } else {
+            onMiss();
+            try { soundMiss.play(); } catch(e) {}
+        }
+        
+        if(fly.parentNode) {
+            fly.parentNode.removeChild(fly);
+            const index = flies.findIndex(f => f.element === fly);
+            if (index > -1) {
+                flies.splice(index, 1);
+            }
+        }
+    });
+    
+    gameArea.appendChild(fly);
+    
+    flies.push({
+        element: fly,
+        letter: letter,
+        isCorrect: isCorrect
+    });
+  }
+
   function spawnFlies() {
     clearFlies();
     
@@ -826,93 +1005,47 @@
       const correctLettersNeeded = wordObj.correct.filter((letter, index) => !currentInserts[index]);
       
       if (correctLettersNeeded.length > 0) {
-        // Для каждого нужного пропуска создаем и правильную, и ложную букву
-        correctLettersNeeded.forEach(neededLetter => {
-          // Создаем правильную букву
-          createFly(neededLetter, true);
-          
-          // Создаем ложную букву для этого же пропуска
-          const falseLetter = vowelPairs[neededLetter] || 'а';
-          createFly(falseLetter, false);
+        // Гарантируем наличие обеих категорий букв
+        let hasCorrect = false;
+        let hasIncorrect = false;
+        
+        // Проверяем текущие буквы на экране
+        flies.forEach(fly => {
+          if (fly.isCorrect) hasCorrect = true;
+          else hasIncorrect = true;
         });
+        
+        // Создаем 1-2 буквы за раз
+        const lettersToCreate = Math.min(2, MAX_CONCURRENT_FLIES - currentFlyCount);
+        
+        for (let i = 0; i < lettersToCreate; i++) {
+          if (!hasCorrect) {
+            // Создаем правильную букву
+            const neededLetter = correctLettersNeeded[Math.floor(Math.random() * correctLettersNeeded.length)];
+            createFly(neededLetter, true);
+            hasCorrect = true;
+          } else if (!hasIncorrect) {
+            // Создаем ложную букву
+            const neededLetter = correctLettersNeeded[Math.floor(Math.random() * correctLettersNeeded.length)];
+            const falseLetter = vowelPairs[neededLetter] || 'а';
+            createFly(falseLetter, false);
+            hasIncorrect = true;
+          } else {
+            // Случайный выбор
+            if (Math.random() > 0.5) {
+              const neededLetter = correctLettersNeeded[Math.floor(Math.random() * correctLettersNeeded.length)];
+              createFly(neededLetter, true);
+            } else {
+              const neededLetter = correctLettersNeeded[Math.floor(Math.random() * correctLettersNeeded.length)];
+              const falseLetter = vowelPairs[neededLetter] || 'а';
+              createFly(falseLetter, false);
+            }
+          }
+        }
       }
     }, FLY_SPAWN_INTERVAL / getCurrentFlySpeed());
     
     lastActionTime = Date.now();
-  }
-
-  function createFly(letter, isCorrect) {
-    const fly = document.createElement('div');
-    fly.className = 'fly';
-    
-    const gameAreaWidth = gameArea.clientWidth;
-    const flyWidth = 240;
-    
-    // Случайные позиции для движения в нижней части экрана
-    const startX = Math.random() * (gameAreaWidth - flyWidth);
-    const pos1 = Math.random() * (gameAreaWidth - flyWidth);
-    const pos2 = Math.random() * (gameAreaWidth - flyWidth);
-    const pos3 = Math.random() * (gameAreaWidth - flyWidth);
-    
-    fly.style.setProperty('--start-x', `${startX}px`);
-    fly.style.setProperty('--pos-1', `${pos1}px`);
-    fly.style.setProperty('--pos-2', `${pos2}px`);
-    fly.style.setProperty('--pos-3', `${pos3}px`);
-    
-    // Увеличил длительность анимации для более медленного движения
-    const duration = 12 + Math.random() * 8; // От 12 до 20 секунд
-    fly.style.animationDuration = `${duration}s`;
-    
-    fly.dataset.correct = isCorrect ? '1' : '0';
-    fly.dataset.letter = letter;
-    
-    const letterElement = document.createElement('div');
-    letterElement.textContent = letter;
-    letterElement.style.cssText = `
-      position: relative;
-      top: ${LETTER_OFFSET}px;
-      font-weight: bold;
-      font-size: 72px;
-      color: black;
-      text-shadow: -3px -3px 0 white, 3px -3px 0 white, -3px 3px 0 white, 3px 3px 0 white;
-    `;
-    
-    fly.appendChild(letterElement);
-    
-    fly.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if(paused) return;
-      
-      lastActionTime = Date.now();
-      
-      // Проверяем, не ушло ли много времени на это слово
-      const timeSpent = Date.now() - wordStartTime;
-      if (timeSpent > SLOW_WORD_THRESHOLD) {
-        const wordObj = getCurrentWord();
-        const originalIndex = words.findIndex(w => w.word === wordObj.word);
-        slowWords.add(originalIndex);
-      }
-      
-      if(fly.dataset.correct === '1') {
-        onCorrectLetter(letter);
-        try { soundCorrect.play(); } catch(e) {}
-      } else {
-        onMiss();
-        try { soundMiss.play(); } catch(e) {}
-      }
-      
-      if(fly.parentNode) {
-        fly.parentNode.removeChild(fly);
-      }
-    });
-    
-    gameArea.appendChild(fly);
-    
-    flies.push({
-      element: fly,
-      letter: letter,
-      isCorrect: isCorrect
-    });
   }
 
   function onCorrectLetter(letter) {
@@ -923,7 +1056,6 @@
       renderScore();
       updateWordDisplay();
       
-      // Показываем аффирмацию за каждый правильный ответ
       showAffirmation();
     }
     
@@ -1142,7 +1274,6 @@
 
   function gameLoop() {
     if(!paused){
-      // Проверяем, не ушло ли много времени на текущее слово
       const timeSpent = Date.now() - wordStartTime;
       if (timeSpent > SLOW_WORD_THRESHOLD) {
         const wordObj = getCurrentWord();
